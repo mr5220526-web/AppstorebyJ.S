@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.S Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<style>
+:root{
+  --bg:#04040e;--bg2:#070715;--card:#0d0d22;--card2:#11112a;
+  --border:#1a1a38;--border2:#252548;
+  --accent:#6c63ff;--accent2:#a78bfa;--accent3:#38bdf8;--accent4:#f472b6;
+  --danger:#f43f5e;--success:#22d3a5;--warn:#f59e0b;
+  --text:#e8e8ff;--muted:#5a5a8a;
+  --font:'Exo 2',sans-serif;--font2:'Orbitron',monospace;
+  --glow:0 0 30px rgba(108,99,255,0.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 50% 35% at 80% 5%,rgba(108,99,255,0.1),transparent),radial-gradient(ellipse 35% 25% at 10% 90%,rgba(56,189,248,0.07),transparent);pointer-events:none;z-index:0}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* TOAST */
+#toastContainer{position:fixed;bottom:90px;right:12px;z-index:9999;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:12px;font-size:0.82rem;font-weight:600;animation:slideIn .3s ease;max-width:260px;backdrop-filter:blur(12px)}
+.toast.success{background:rgba(34,211,165,0.15);border:1px solid rgba(34,211,165,0.3);color:#22d3a5}
+.toast.error{background:rgba(244,63,94,0.15);border:1px solid rgba(244,63,94,0.3);color:#f43f5e}
+.toast.info{background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.3);color:var(--accent2)}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+/* AUTH SCREEN */
+#authScreen{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+#authScreen::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(108,99,255,0.18),transparent),radial-gradient(ellipse 50% 40% at 80% 100%,rgba(56,189,248,0.1),transparent)}
+
+/* Stars BG */
+#authScreen::after{content:'';position:absolute;inset:0;background-image:radial-gradient(1px 1px at 15% 25%,rgba(255,255,255,0.6),transparent),radial-gradient(1px 1px at 80% 15%,rgba(255,255,255,0.5),transparent),radial-gradient(1.5px 1.5px at 40% 70%,rgba(255,255,255,0.7),transparent),radial-gradient(1px 1px at 70% 80%,rgba(255,255,255,0.4),transparent),radial-gradient(1px 1px at 25% 60%,rgba(255,255,255,0.5),transparent),radial-gradient(1.5px 1.5px at 90% 50%,rgba(255,255,255,0.6),transparent),radial-gradient(1px 1px at 55% 35%,rgba(255,255,255,0.5),transparent)}
+
+.auth-card{width:92%;max-width:400px;background:rgba(13,13,34,0.95);border:1px solid var(--border2);border-radius:24px;padding:36px 28px;box-shadow:0 40px 100px rgba(0,0,0,0.7),var(--glow);position:relative;z-index:1;animation:fadeUp .5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.auth-logo{text-align:center;margin-bottom:28px}
+.auth-logo-ring{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:inline-flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:14px;box-shadow:0 0 50px rgba(108,99,255,0.5),0 0 100px rgba(108,99,255,0.2)}
+.auth-logo h1{font-family:var(--font2);font-size:1.5rem;background:linear-gradient(90deg,var(--accent2),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:0.12em}
+.auth-logo p{color:var(--muted);font-size:0.8rem;margin-top:6px}
+
+/* AUTH TABS */
+.auth-tabs{display:flex;background:rgba(255,255,255,0.04);border-radius:12px;padding:4px;margin-bottom:24px;border:1px solid var(--border)}
+.auth-tab{flex:1;text-align:center;padding:9px;border-radius:9px;font-size:0.82rem;font-weight:700;cursor:pointer;color:var(--muted);transition:all .2s}
+.auth-tab.active{background:rgba(108,99,255,0.2);color:var(--accent2);box-shadow:0 2px 10px rgba(108,99,255,0.2)}
+
+.form-group{margin-bottom:15px}
+.form-group label{display:block;font-size:0.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:7px}
+.form-group input{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border2);border-radius:11px;padding:12px 16px;color:var(--text);font-family:var(--font);font-size:0.88rem;outline:none;transition:all .2s}
+.form-group input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,99,255,0.12)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:12px;border:none;font-family:var(--font);font-size:0.88rem;font-weight:700;cursor:pointer;transition:all .2s;text-decoration:none;white-space:nowrap}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#4c44cc);color:#fff;box-shadow:0 4px 20px rgba(108,99,255,0.4)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(108,99,255,0.5)}
+.btn-ghost{background:rgba(255,255,255,0.05);color:var(--muted);border:1px solid var(--border2)}
+.btn-ghost:hover{color:var(--text);background:rgba(255,255,255,0.09)}
+.full-btn{width:100%;justify-content:center}
+.auth-msg{font-size:0.78rem;color:var(--danger);margin-top:8px;text-align:center;min-height:18px}
+
+.skip-section{text-align:center;margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
+.skip-section p{font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.5}
+.skip-warn{display:flex;align-items:flex-start;gap:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:10px;padding:10px 12px;margin-bottom:12px;text-align:left}
+.skip-warn-icon{font-size:1rem;flex-shrink:0;margin-top:1px}
+.skip-warn-text{font-size:0.75rem;color:var(--warn);line-height:1.5}
+
+/* MAIN APP */
+#storeApp{display:none;position:fixed;inset:0;overflow:hidden;z-index:1}
+
+/* HEADER */
+.store-header{position:sticky;top:0;background:rgba(4,4,14,0.92);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);z-index:50;padding:12px 16px}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.store-brand{display:flex;align-items:center;gap:10px}
+.brand-icon{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:1rem;box-shadow:var(--glow)}
+.brand-name{font-family:var(--font2);font-size:0.9rem;font-weight:700;letter-spacing:0.08em;background:linear-gradient(90deg,var(--accent2),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-actions{display:flex;align-items:center;gap:8px}
+.icon-btn{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.06);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:0.95rem;cursor:pointer;transition:all .2s;position:relative}
+.icon-btn:hover{background:rgba(255,255,255,0.1)}
+.notif-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--danger);border:1px solid var(--bg)}
+.user-avatar-btn{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:700;cursor:pointer;border:2px solid rgba(108,99,255,0.3)}
+
+/* SEARCH */
+.search-wrap{position:relative}
+.search-wrap input{width:100%;background:rgba(255,255,255,0.05);border:1px solid var(--border2);border-radius:12px;padding:10px 40px 10px 16px;color:var(--text);font-family:var(--font);font-size:0.88rem;outline:none;transition:border-color .2s}
+.search-wrap input:focus{border-color:var(--accent);background:rgba(108,99,255,0.06)}
+.search-icon{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:0.95rem;pointer-events:none}
+
+/* PAGE / SCROLL */
+#pageContainer{height:100%;overflow-y:auto;padding-bottom:70px}
+
+/* ADS */
+.ad-wrap{display:flex;justify-content:center;padding:10px 16px 0;overflow:hidden}
+
+/* BANNER */
+.banner-section{padding:10px 16px}
+.banner-card{border-radius:16px;padding:16px 18px;display:flex;align-items:center;gap:14px;border:1px solid;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;min-height:76px}
+.banner-card::before{content:'';position:absolute;top:-50%;right:-20%;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,0.04);pointer-events:none}
+.banner-card:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,0.3)}
+.banner-card.purple{background:linear-gradient(135deg,rgba(108,99,255,0.18),rgba(167,139,250,0.08));border-color:rgba(108,99,255,0.3)}
+.banner-card.blue{background:linear-gradient(135deg,rgba(56,189,248,0.18),rgba(56,189,248,0.06));border-color:rgba(56,189,248,0.3)}
+.banner-card.green{background:linear-gradient(135deg,rgba(34,211,165,0.18),rgba(34,211,165,0.06));border-color:rgba(34,211,165,0.3)}
+.banner-card.red{background:linear-gradient(135deg,rgba(244,63,94,0.18),rgba(244,63,94,0.06));border-color:rgba(244,63,94,0.3)}
+.banner-card.gold{background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(245,158,11,0.06));border-color:rgba(245,158,11,0.3)}
+.banner-card-img{width:50px;height:50px;border-radius:12px;object-fit:cover;flex-shrink:0}
+.banner-card-icon{font-size:2rem;flex-shrink:0}
+.banner-card-content{flex:1;min-width:0}
+.banner-card-title{font-size:0.9rem;font-weight:700;margin-bottom:3px}
+.banner-card-sub{font-size:0.75rem;opacity:0.75}
+.banner-card-cta{font-size:0.72rem;font-weight:700;padding:5px 12px;border-radius:20px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);white-space:nowrap;flex-shrink:0;cursor:pointer}
+.banner-card-close{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;font-size:0.65rem;cursor:pointer;color:rgba(255,255,255,0.6);transition:all .2s}
+.banner-card-close:hover{background:rgba(0,0,0,0.5);color:#fff}
+
+/* CATEGORIES */
+.cat-section{padding:0 16px 2px}
+.cat-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.cat-scroll::-webkit-scrollbar{display:none}
+.cat-chip{display:flex;align-items:center;gap:6px;padding:8px 16px;border-radius:20px;font-size:0.8rem;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid var(--border2);color:var(--muted);background:transparent;transition:all .2s;flex-shrink:0}
+.cat-chip.active{background:rgba(108,99,255,0.18);color:var(--accent2);border-color:rgba(108,99,255,0.35);box-shadow:0 0 12px rgba(108,99,255,0.2)}
+
+/* FEATURED */
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:0 16px;margin-bottom:10px;margin-top:18px}
+.section-title{font-family:var(--font2);font-size:0.82rem;font-weight:700;letter-spacing:0.08em;color:var(--text)}
+.view-all{font-size:0.75rem;color:var(--accent3);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:3px}
+.view-all:hover{color:var(--accent2)}
+
+/* FEATURED SCROLL */
+.featured-scroll{display:flex;gap:12px;overflow-x:auto;padding:0 16px 8px;scrollbar-width:none}
+.featured-scroll::-webkit-scrollbar{display:none}
+.featured-card{min-width:200px;background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer;flex-shrink:0;transition:all .25s;position:relative}
+.featured-card:hover{transform:translateY(-4px);border-color:var(--border2);box-shadow:0 12px 40px rgba(0,0,0,0.4)}
+.featured-img{width:100%;height:110px;object-fit:cover;background:var(--card2)}
+.featured-body{padding:12px}
+.featured-logo-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.featured-logo{width:36px;height:36px;border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid var(--border2)}
+.featured-name{font-size:0.85rem;font-weight:700;line-height:1.2}
+.featured-cat{font-size:0.7rem;color:var(--muted)}
+.featured-get-btn{display:block;text-align:center;background:rgba(108,99,255,0.18);border:1px solid rgba(108,99,255,0.3);color:var(--accent2);border-radius:8px;padding:6px;font-size:0.78rem;font-weight:700;cursor:pointer;transition:all .2s}
+.featured-get-btn:hover{background:rgba(108,99,255,0.3)}
+.featured-badge{position:absolute;top:8px;left:8px;background:rgba(245,158,11,0.85);color:#000;font-size:0.65rem;font-weight:800;padding:3px 8px;border-radius:20px}
+
+/* APP LIST */
+.apps-section{padding:0 16px}
+.app-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:all .2s}
+.app-row:last-child{border-bottom:none}
+.app-row:hover{padding-left:4px}
+.app-row:hover .app-logo{border-color:var(--border2)}
+.app-logo{width:56px;height:56px;border-radius:14px;object-fit:cover;flex-shrink:0;border:1px solid var(--border);background:var(--card2)}
+.app-info{flex:1;min-width:0}
+.app-name{font-size:0.9rem;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-sub{font-size:0.74rem;color:var(--muted);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-rating{display:flex;align-items:center;gap:4px;font-size:0.72rem;color:var(--muted)}
+.star-row{color:#f59e0b;letter-spacing:-1px}
+.get-btn{padding:7px 18px;border-radius:20px;background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.3);color:var(--accent2);font-size:0.8rem;font-weight:700;cursor:pointer;transition:all .2s;flex-shrink:0}
+.get-btn:hover{background:rgba(108,99,255,0.28)}
+
+/* SKELETON */
+.skel{background:linear-gradient(90deg,var(--card2) 25%,var(--border) 50%,var(--card2) 75%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:10px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skel-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.skel-logo{width:56px;height:56px;border-radius:14px;flex-shrink:0}
+.skel-info{flex:1}
+
+/* BOTTOM NAV */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:rgba(7,7,21,0.96);border-top:1px solid var(--border);backdrop-filter:blur(14px);z-index:50;padding:8px 0;padding-bottom:env(safe-area-inset-bottom,8px)}
+.bottom-nav-items{display:flex;justify-content:space-around}
+.bn-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 12px;cursor:pointer;font-size:0.62rem;color:var(--muted);font-weight:700;letter-spacing:0.04em;text-transform:uppercase;transition:all .2s;border-radius:10px}
+.bn-item.active{color:var(--accent2)}
+.bn-icon{font-size:1.25rem}
+
+/* DETAIL SCREEN */
+#detailScreen{position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto;display:none;animation:slideUp .3s ease}
+@keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+.detail-header{position:sticky;top:0;background:rgba(4,4,14,0.95);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:12px;z-index:10}
+.back-btn{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;flex-shrink:0;transition:all .2s}
+.back-btn:hover{background:rgba(255,255,255,0.12)}
+.detail-header-title{font-family:var(--font2);font-size:0.85rem;font-weight:700;letter-spacing:0.06em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-hero{padding:20px 16px}
+.detail-app-row{display:flex;gap:16px;margin-bottom:20px}
+.detail-app-icon{width:90px;height:90px;border-radius:22px;object-fit:cover;border:1px solid var(--border2);flex-shrink:0;box-shadow:0 8px 30px rgba(0,0,0,0.4)}
+.detail-app-meta{flex:1}
+.detail-app-name{font-family:var(--font2);font-size:1.1rem;font-weight:700;margin-bottom:5px;line-height:1.2}
+.detail-app-sub{font-size:0.8rem;color:var(--muted);margin-bottom:8px}
+.detail-stats-row{display:flex;gap:16px;margin-bottom:20px}
+.detail-stat{text-align:center;flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 8px}
+.detail-stat-val{font-family:var(--font2);font-size:0.95rem;font-weight:700;color:var(--accent2)}
+.detail-stat-lab{font-size:0.65rem;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em}
+.detail-download-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--accent),#4c44cc);color:#fff;font-family:var(--font2);font-size:0.95rem;font-weight:700;letter-spacing:0.06em;cursor:pointer;border:none;box-shadow:0 8px 30px rgba(108,99,255,0.4);transition:all .2s;margin-bottom:20px}
+.detail-download-btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(108,99,255,0.5)}
+.detail-download-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+
+/* TABS */
+.detail-tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:16px;padding:0 16px;gap:0}
+.detail-tab{padding:10px 18px;font-size:0.82rem;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.detail-tab.active{color:var(--accent2);border-bottom-color:var(--accent2)}
+
+/* SCREENSHOTS */
+.ss-scroll{display:flex;gap:10px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none}
+.ss-scroll::-webkit-scrollbar{display:none}
+.ss-img{height:220px;border-radius:16px;object-fit:cover;cursor:pointer;border:1px solid var(--border);transition:transform .2s;flex-shrink:0}
+.ss-img.portrait{width:110px}
+.ss-img.landscape{width:280px}
+.ss-img:hover{transform:scale(1.02)}
+
+/* DESCRIPTION */
+.detail-desc{padding:0 16px;font-size:0.86rem;line-height:1.7;color:rgba(232,232,255,0.85);margin-bottom:16px}
+.detail-desc.collapsed{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.read-more{color:var(--accent3);font-size:0.8rem;font-weight:600;cursor:pointer;padding:0 16px;display:block;margin-bottom:16px}
+
+/* FEATURES */
+.features-list{padding:0 16px;margin-bottom:16px}
+.feature-item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.84rem}
+.feature-item:last-child{border-bottom:none}
+.feature-dot{width:7px;height:7px;border-radius:50%;background:var(--accent2);flex-shrink:0;margin-top:7px}
+
+/* INFO TABLE */
+.info-table{padding:0 16px;margin-bottom:20px}
+.info-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.82rem}
+.info-row:last-child{border-bottom:none}
+.info-key{color:var(--muted);font-weight:600}
+.info-val{color:var(--text);font-weight:600;text-align:right}
+
+/* RATING */
+.rating-section{padding:0 16px;margin-bottom:20px}
+.rating-big{font-family:var(--font2);font-size:3rem;font-weight:900;color:var(--accent2)}
+.rating-stars{font-size:1.3rem;margin:4px 0;color:#f59e0b;letter-spacing:1px}
+.rating-count{font-size:0.78rem;color:var(--muted)}
+.rate-prompt{margin-top:14px}
+.rate-prompt p{font-size:0.82rem;color:var(--muted);margin-bottom:10px}
+.star-btns{display:flex;gap:6px}
+.star-btn{font-size:1.8rem;cursor:pointer;opacity:0.4;transition:all .15s;line-height:1}
+.star-btn:hover,.star-btn.lit{opacity:1;transform:scale(1.15)}
+
+/* LIGHTBOX */
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,0.93);z-index:9000;display:none;align-items:center;justify-content:center;cursor:zoom-out}
+#lightbox img{max-width:92vw;max-height:88vh;border-radius:14px;object-fit:contain;animation:fadeUp .25s ease}
+.lb-close{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:1.1rem;cursor:pointer;color:#fff;transition:all .2s}
+.lb-close:hover{background:rgba(255,255,255,0.22)}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:1.2rem;cursor:pointer;color:#fff;transition:all .2s;border:1px solid rgba(255,255,255,0.1)}
+.lb-nav:hover{background:rgba(255,255,255,0.2)}
+#lbPrev{left:12px}
+#lbNext{right:12px}
+
+/* LOGIN GATE MODAL */
+#loginGate{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:8000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.gate-card{width:88%;max-width:360px;background:var(--card);border:1px solid var(--border2);border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,0.6);animation:fadeUp .3s ease}
+.gate-icon{font-size:3rem;margin-bottom:16px}
+.gate-title{font-family:var(--font2);font-size:1rem;font-weight:700;margin-bottom:8px;letter-spacing:0.06em}
+.gate-sub{font-size:0.82rem;color:var(--muted);margin-bottom:20px;line-height:1.6}
+.gate-btns{display:flex;gap:10px}
+
+/* PROFILE DRAWER */
+#profileDrawer{position:fixed;top:0;right:-100%;width:min(320px,100%);height:100%;background:var(--card);border-left:1px solid var(--border);z-index:300;transition:right .3s ease;overflow-y:auto;padding:24px 20px}
+#profileDrawer.open{right:0}
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:299;display:none}
+.drawer-overlay.active{display:block}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.drawer-title{font-family:var(--font2);font-size:0.9rem;font-weight:700;letter-spacing:0.08em}
+.drawer-close{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.9rem}
+.drawer-avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:700;margin:0 auto 12px;border:3px solid rgba(108,99,255,0.3)}
+.drawer-email{text-align:center;font-size:0.85rem;font-weight:600;margin-bottom:4px}
+.drawer-role{text-align:center;font-size:0.75rem;color:var(--muted);margin-bottom:24px}
+.drawer-item{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.88rem;font-weight:600;color:var(--text);transition:color .2s}
+.drawer-item:last-child{border-bottom:none}
+.drawer-item:hover{color:var(--accent2)}
+.drawer-item-icon{font-size:1.1rem;width:24px;text-align:center}
+
+/* NOTIF POPUP */
+#notifPopup{position:fixed;top:70px;right:12px;width:300px;background:var(--card);border:1px solid var(--border2);border-radius:16px;z-index:400;display:none;box-shadow:0 20px 60px rgba(0,0,0,0.5);overflow:hidden;animation:fadeUp .25s ease}
+.notif-popup-header{padding:14px 16px;border-bottom:1px solid var(--border);font-family:var(--font2);font-size:0.8rem;font-weight:700;letter-spacing:0.08em}
+.notif-popup-list{max-height:260px;overflow-y:auto}
+.notif-popup-item{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.8rem;cursor:pointer;transition:background .2s}
+.notif-popup-item:hover{background:rgba(255,255,255,0.04)}
+.notif-popup-item strong{display:block;margin-bottom:3px;color:var(--text)}
+.notif-popup-item span{color:var(--muted)}
+.notif-empty{padding:24px;text-align:center;color:var(--muted);font-size:0.8rem}
+
+/* BANNED SCREEN */
+#bannedScreen{position:fixed;inset:0;background:var(--bg);z-index:9500;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px}
+#bannedScreen .b-icon{font-size:5rem;margin-bottom:20px}
+#bannedScreen h2{font-family:var(--font2);font-size:1.3rem;color:var(--danger);margin-bottom:10px}
+#bannedScreen p{font-size:0.85rem;color:var(--muted);line-height:1.7;max-width:280px}
+
+@media(min-width:600px){
+  #storeApp{max-width:480px;margin:0 auto;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+  #detailScreen{max-width:480px;left:50%;transform:translateX(-50%)}
+  .bottom-nav{max-width:480px;left:50%;transform:translateX(-50%)}
+  #profileDrawer{border-radius:0}
+}
+</style>
+</head>
+<body>
+<div id="toastContainer"></div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox" onclick="closeLightbox()">
+  <div class="lb-close" onclick="closeLightbox(event)">✕</div>
+  <div class="lb-nav" id="lbPrev" onclick="lbNav(-1,event)">‹</div>
+  <img id="lbImg" src="" alt="">
+  <div class="lb-nav" id="lbNext" onclick="lbNav(1,event)">›</div>
+</div>
+
+<!-- LOGIN GATE -->
+<div id="loginGate" onclick="closeGate(event)">
+  <div class="gate-card" onclick="event.stopPropagation()">
+    <div class="gate-icon">🔐</div>
+    <div class="gate-title">Login Required</div>
+    <div class="gate-sub">You need to create a free account or sign in to download apps from J.S Store.</div>
+    <div class="gate-btns">
+      <button class="btn btn-ghost full-btn" onclick="closeGate()">✕ Cancel</button>
+      <button class="btn btn-primary full-btn" onclick="showAuthFromGate()">🚀 Sign In / Register</button>
+    </div>
+  </div>
+</div>
+
+<!-- BANNED SCREEN -->
+<div id="bannedScreen">
+  <div class="b-icon">🚫</div>
+  <h2>Account Suspended</h2>
+  <p>Your account has been suspended by the administrator. Please contact support if you believe this is a mistake.</p>
+</div>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-ring">🚀</div>
+      <h1>J.S STORE</h1>
+      <p>Discover & Download Amazing Apps</p>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tabSignIn" onclick="setAuthTab('signin')">Sign In</div>
+      <div class="auth-tab" id="tabSignUp" onclick="setAuthTab('signup')">Register</div>
+    </div>
+    <div id="signinForm">
+      <div class="form-group"><label>Email</label><input type="email" id="siEmail" placeholder="you@email.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="siPass" placeholder="••••••••"></div>
+      <button class="btn btn-primary full-btn" onclick="doSignIn()">🚀 Sign In</button>
+      <div class="auth-msg" id="siMsg"></div>
+    </div>
+    <div id="signupForm" style="display:none">
+      <div class="form-group"><label>Display Name</label><input type="text" id="suName" placeholder="Your Name"></div>
+      <div class="form-group"><label>Email</label><input type="email" id="suEmail" placeholder="you@email.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="suPass" placeholder="Min 6 characters"></div>
+      <button class="btn btn-primary full-btn" onclick="doSignUp()">✨ Create Account</button>
+      <div class="auth-msg" id="suMsg"></div>
+    </div>
+    <div class="skip-section">
+      <div class="skip-warn">
+        <div class="skip-warn-icon">⚠️</div>
+        <div class="skip-warn-text">Guests can browse apps but <strong>cannot download</strong>. Create a free account to unlock downloads.</div>
+      </div>
+      <button class="btn btn-ghost full-btn" onclick="skipAuth()">👻 Continue as Guest (Browse Only)</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE DRAWER -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeProfile()"></div>
+<div id="profileDrawer">
+  <div class="drawer-header">
+    <div class="drawer-title">MY PROFILE</div>
+    <div class="drawer-close" onclick="closeProfile()">✕</div>
+  </div>
+  <div class="drawer-avatar" id="drawerAvatar">?</div>
+  <div class="drawer-email" id="drawerEmail">Guest</div>
+  <div class="drawer-role" id="drawerRole">Guest User</div>
+  <div class="drawer-item" onclick="openNotifPopup()"><span class="drawer-item-icon">🔔</span> Notifications</div>
+  <div class="drawer-item" id="drawerLoginBtn" onclick="showAuthFromGate()"><span class="drawer-item-icon">🔐</span> Sign In / Register</div>
+  <div class="drawer-item" id="drawerLogoutBtn" onclick="doLogout()" style="display:none"><span class="drawer-item-icon">🚪</span> Sign Out</div>
+</div>
+
+<!-- NOTIFICATION POPUP -->
+<div id="notifPopup">
+  <div class="notif-popup-header">🔔 NOTIFICATIONS</div>
+  <div class="notif-popup-list" id="notifPopupList">
+    <div class="notif-empty">No notifications yet</div>
+  </div>
+</div>
+
+<!-- STORE APP -->
+<div id="storeApp">
+  <!-- Header -->
+  <div class="store-header" id="storeHeader">
+    <div class="header-top">
+      <div class="store-brand">
+        <div class="brand-icon" id="storeBrandIcon">🚀</div>
+        <div class="brand-name" id="storeBrandName">J.S STORE</div>
+      </div>
+      <div class="header-actions">
+        <div class="icon-btn" onclick="openNotifPopup()">🔔<span class="notif-dot" id="notifBadge" style="display:none"></span></div>
+        <div class="user-avatar-btn" id="userAvatarBtn" onclick="openProfile()">?</div>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search apps & games..." oninput="handleSearch()">
+      <span class="search-icon">🔍</span>
+    </div>
+  </div>
+
+  <!-- Page -->
+  <div id="pageContainer">
+
+    <!-- ADS TOP -->
+    <div class="ad-wrap" id="adTop" style="display:none">
+      <script>
+        atOptions = {'key':'0cfc3b3a8510d7f478833183132147c2','format':'iframe','height':50,'width':320,'params':{}};
+      </script>
+      <script src="https://www.highperformanceformat.com/0cfc3b3a8510d7f478833183132147c2/invoke.js"></script>
+    </div>
+
+    <!-- BANNER -->
+    <div class="banner-section" id="bannerSection" style="display:none"></div>
+
+    <!-- CATEGORIES -->
+    <div class="cat-section" style="margin-top:12px">
+      <div class="cat-scroll" id="catScroll">
+        <div class="cat-chip active" data-cat="All" onclick="setCategory('All',this)">🔥 All</div>
+        <div class="cat-chip" data-cat="Game" onclick="setCategory('Game',this)">🎮 Games</div>
+        <div class="cat-chip" data-cat="App" onclick="setCategory('App',this)">📱 Apps</div>
+        <div class="cat-chip" data-cat="Tool" onclick="setCategory('Tool',this)">🛠️ Tools</div>
+        <div class="cat-chip" data-cat="Education" onclick="setCategory('Education',this)">📚 Education</div>
+        <div class="cat-chip" data-cat="Entertainment" onclick="setCategory('Entertainment',this)">🎬 Entertainment</div>
+        <div class="cat-chip" data-cat="Social" onclick="setCategory('Social',this)">💬 Social</div>
+        <div class="cat-chip" data-cat="Finance" onclick="setCategory('Finance',this)">💰 Finance</div>
+      </div>
+    </div>
+
+    <!-- FEATURED -->
+    <div id="featuredSection">
+      <div class="section-header">
+        <div class="section-title">⭐ FEATURED</div>
+        <div class="view-all" onclick="setCategory('All',document.querySelector('[data-cat=All]'))">View All ›</div>
+      </div>
+      <div class="featured-scroll" id="featuredScroll">
+        <!-- skeleton -->
+        <div style="min-width:200px;height:188px;border-radius:18px;flex-shrink:0" class="skel"></div>
+        <div style="min-width:200px;height:188px;border-radius:18px;flex-shrink:0" class="skel"></div>
+        <div style="min-width:200px;height:188px;border-radius:18px;flex-shrink:0" class="skel"></div>
+      </div>
+    </div>
+
+    <!-- TRENDING -->
+    <div class="section-header" style="margin-top:6px">
+      <div class="section-title" id="listSectionTitle">🔥 TRENDING</div>
+    </div>
+    <div class="apps-section" id="appListSection">
+      <!-- Skeleton rows -->
+      <div class="skel-row"><div class="skel skel-logo"></div><div class="skel-info"><div class="skel" style="height:14px;width:60%;margin-bottom:8px"></div><div class="skel" style="height:11px;width:40%"></div></div></div>
+      <div class="skel-row"><div class="skel skel-logo"></div><div class="skel-info"><div class="skel" style="height:14px;width:55%;margin-bottom:8px"></div><div class="skel" style="height:11px;width:35%"></div></div></div>
+      <div class="skel-row"><div class="skel skel-logo"></div><div class="skel-info"><div class="skel" style="height:14px;width:65%;margin-bottom:8px"></div><div class="skel" style="height:11px;width:45%"></div></div></div>
+    </div>
+
+    <!-- ADS BOTTOM -->
+    <div style="display:flex;justify-content:center;padding:12px 16px" id="adBottom" style="display:none">
+      <script>
+        atOptions = {'key':'0cfc3b3a8510d7f478833183132147c2','format':'iframe','height':50,'width':320,'params':{}};
+      </script>
+      <script src="https://www.highperformanceformat.com/0cfc3b3a8510d7f478833183132147c2/invoke.js"></script>
+    </div>
+
+    <!-- UPI DONATE -->
+    <div id="upiSection" style="padding:12px 16px;display:none">
+      <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer" id="upiCard" onclick="openUpi()">
+        <div style="font-size:1.6rem">💳</div>
+        <div style="flex:1"><div style="font-size:0.85rem;font-weight:700;margin-bottom:2px">Support the Developer</div><div style="font-size:0.75rem;color:var(--muted)">Donate via UPI to keep us going</div></div>
+        <div style="font-size:1rem;color:var(--warn)">›</div>
+      </div>
+    </div>
+    <div style="height:20px"></div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="bottom-nav-items">
+      <div class="bn-item active" id="bnHome" onclick="showPage('home')"><span class="bn-icon">🏠</span>Home</div>
+      <div class="bn-item" id="bnGames" onclick="showPage('games')"><span class="bn-icon">🎮</span>Games</div>
+      <div class="bn-item" id="bnApps" onclick="showPage('apps')"><span class="bn-icon">📱</span>Apps</div>
+      <div class="bn-item" id="bnProfile" onclick="openProfile()"><span class="bn-icon">👤</span>Profile</div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL SCREEN -->
+<div id="detailScreen">
+  <div class="detail-header">
+    <div class="back-btn" onclick="closeDetail()">‹</div>
+    <div class="detail-header-title" id="detailHeaderTitle">App Details</div>
+    <div class="icon-btn" id="shareBtn" onclick="shareApp()">🔗</div>
+  </div>
+  <div id="detailContent"></div>
+</div>
+
+<script>
+const firebaseConfig={apiKey:"AIzaSyDjVMf2UGn9Bzsn6dmU8EXqTcM-JE-U_Ug",authDomain:"appstore-89990.firebaseapp.com",databaseURL:"https://appstore-89990-default-rtdb.firebaseio.com",projectId:"appstore-89990",storageBucket:"appstore-89990.firebasestorage.app",messagingSenderId:"944569312211",appId:"1:944569312211:web:f6eb031a17a439ecfb0526"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.database();
+const appsRef=db.ref('apps'),settingsRef=db.ref('settings'),usersRef=db.ref('users'),notifRef=db.ref('notifications');
+
+let currentUser=null,isGuest=false,allApps={},currentCat='All',currentDetailApp=null,currentDetailId=null,lbImages=[],lbIdx=0,storeSettings={};
+
+function showToast(msg,type='info'){const el=document.createElement('div');el.className=`toast ${type}`;el.innerHTML=`<span>${{success:'✅',error:'❌',info:'ℹ️',warn:'⚠️'}[type]||'ℹ️'}</span><span>${msg}</span>`;document.getElementById('toastContainer').appendChild(el);setTimeout(()=>el.remove(),3200)}
+
+// AUTH FLOW
+function setAuthTab(tab){
+  document.getElementById('tabSignIn').classList.toggle('active',tab==='signin');
+  document.getElementById('tabSignUp').classList.toggle('active',tab==='signup');
+  document.getElementById('signinForm').style.display=tab==='signin'?'block':'none';
+  document.getElementById('signupForm').style.display=tab==='signup'?'block':'none';
+}
+
+async function doSignIn(){
+  const em=document.getElementById('siEmail').value.trim(),pw=document.getElementById('siPass').value;
+  const msg=document.getElementById('siMsg');msg.textContent='';
+  if(!em||!pw){msg.textContent='Please fill all fields';return}
+  try{await auth.signInWithEmailAndPassword(em,pw)}
+  catch(e){msg.textContent=e.message.replace('Firebase: ','')}
+}
+
+async function doSignUp(){
+  const name=document.getElementById('suName').value.trim(),em=document.getElementById('suEmail').value.trim(),pw=document.getElementById('suPass').value;
+  const msg=document.getElementById('suMsg');msg.textContent='';
+  if(!name||!em||!pw){msg.textContent='Please fill all fields';return}
+  if(pw.length<6){msg.textContent='Password must be at least 6 characters';return}
+  try{
+    const cred=await auth.createUserWithEmailAndPassword(em,pw);
+    await cred.user.updateProfile({displayName:name});
+    await usersRef.child(cred.user.uid).set({email:em,displayName:name,createdAt:Date.now(),banned:false,isGuest:false});
+  }catch(e){msg.textContent=e.message.replace('Firebase: ','')}
+}
+
+function skipAuth(){isGuest=true;showStore()}
+function showAuthFromGate(){closeGate();closeDetail();document.getElementById('storeApp').style.display='none';document.getElementById('authScreen').style.display='flex'}
+function doLogout(){auth.signOut().then(()=>{isGuest=false;currentUser=null;document.getElementById('storeApp').style.display='none';document.getElementById('authScreen').style.display='flex'});closeProfile()}
+
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    const snap=await usersRef.child(user.uid).once('value');
+    const ud=snap.val()||{};
+    if(ud.banned){document.getElementById('authScreen').style.display='none';document.getElementById('storeApp').style.display='none';document.getElementById('bannedScreen').style.display='flex';return}
+    if(!ud.email){await usersRef.child(user.uid).set({email:user.email,displayName:user.displayName||'User',createdAt:Date.now(),banned:false,isGuest:false})}
+    currentUser=user;isGuest=false;showStore();
+  } else {
+    // remain on auth unless skipped
+    if(!isGuest){document.getElementById('storeApp').style.display='none';document.getElementById('authScreen').style.display='flex'}
+  }
+});
+
+function showStore(){
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('storeApp').style.display='block';
+  updateProfileUI();
+  loadSettings();loadApps();loadNotifications();
+}
+
+function updateProfileUI(){
+  const avatar=currentUser?(currentUser.displayName||currentUser.email||'U')[0].toUpperCase():'G';
+  document.getElementById('userAvatarBtn').textContent=avatar;
+  document.getElementById('drawerAvatar').textContent=avatar;
+  document.getElementById('drawerEmail').textContent=currentUser?currentUser.email:'Guest User';
+  document.getElementById('drawerRole').textContent=currentUser?'Registered User':'Guest (Browse Only)';
+  document.getElementById('drawerLoginBtn').style.display=currentUser?'none':'flex';
+  document.getElementById('drawerLogoutBtn').style.display=currentUser?'flex':'none';
+}
+
+// SETTINGS
+function loadSettings(){
+  settingsRef.on('value',snap=>{
+    const s=snap.val()||{};storeSettings=s;
+    // Brand
+    if(s.storeName)document.getElementById('storeBrandName').textContent=s.storeName;
+    if(s.storeLogoUrl){document.getElementById('storeBrandIcon').style.backgroundImage=`url(${s.storeLogoUrl})`;document.getElementById('storeBrandIcon').style.backgroundSize='cover';document.getElementById('storeBrandIcon').textContent=''}
+    // Ads
+    const showAds=s.showAds!==false;
+    document.getElementById('adTop').style.display=showAds?'flex':'none';
+    document.getElementById('adBottom').style.display=showAds?'flex':'none';
+    // UPI
+    if(s.showUpi&&s.upiId)document.getElementById('upiSection').style.display='block';
+    else document.getElementById('upiSection').style.display='none';
+    // Banner
+    renderBanner(s);
+  });
+}
+
+function renderBanner(s){
+  const sec=document.getElementById('bannerSection');
+  if(!s.bannerActive||!s.bannerText){sec.style.display='none';return}
+  sec.style.display='block';
+  const color=s.bannerColor||'purple';
+  const icon=s.bannerIcon||'📢';
+  const imgUrl=s.bannerImageUrl||'';
+  const imgHtml=imgUrl?`<img src="${imgUrl}" class="banner-card-img" onerror="this.style.display='none'">`:
+                       `<div class="banner-card-icon">${icon}</div>`;
+  const ctaTxt=s.bannerCta||'View';
+  const ctaHtml=s.bannerAppId?`<div class="banner-card-cta" onclick="openBannerApp('${s.bannerAppId}',event)">${ctaTxt}</div>`:'';
+  sec.innerHTML=`<div class="banner-card ${color}" onclick="${s.bannerAppId?`openBannerApp('${s.bannerAppId}',event)`:''}" style="${s.bannerAppId?'cursor:pointer':'cursor:default'}">
+    ${imgHtml}
+    <div class="banner-card-content">
+      <div class="banner-card-title">${s.bannerText}</div>
+      ${s.bannerSub?`<div class="banner-card-sub">${s.bannerSub}</div>`:''}
+    </div>
+    ${ctaHtml}
+    <div class="banner-card-close" onclick="dismissBanner(event)">✕</div>
+  </div>`;
+}
+function dismissBanner(e){e.stopPropagation();document.getElementById('bannerSection').style.display='none'}
+function openBannerApp(appId,e){if(e)e.stopPropagation();const app=allApps[appId];if(app)openDetail(appId,app)}
+
+// LOAD APPS
+function loadApps(){
+  appsRef.on('value',snap=>{
+    allApps=snap.val()||{};
+    renderFeatured();renderAppList();
+  });
+}
+function stars(avg){
+  const full=Math.floor(avg),half=avg%1>=0.5?1:0,empty=5-full-half;
+  return'⭐'.repeat(full)+( half?'✨':'')+( empty?'·'.repeat(empty):'');
+}
+function renderFeatured(){
+  const featuredIds=Object.keys(allApps).filter(k=>allApps[k].featured);
+  const scroll=document.getElementById('featuredScroll');
+  if(!featuredIds.length){document.getElementById('featuredSection').style.display='none';return}
+  document.getElementById('featuredSection').style.display='block';
+  scroll.innerHTML=featuredIds.map(id=>{const a=allApps[id];const ss=Array.isArray(a.screenshots)&&a.screenshots.length?a.screenshots[0]:'';const r=a.ratings||{average:0,count:0};
+  return`<div class="featured-card" onclick="openDetail('${id}',${JSON.stringify(a).replace(/"/g,'&quot;')})">
+    <div class="featured-badge">⭐ Featured</div>
+    ${ss?`<img src="${ss}" class="featured-img" onerror="this.style.display='none'">`:
+         `<div class="featured-img" style="display:flex;align-items:center;justify-content:center;font-size:3rem">📱</div>`}
+    <div class="featured-body">
+      <div class="featured-logo-row">
+        <img src="${a.logoUrl||''}" class="featured-logo" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Crect width=%2240%22 height=%2240%22 fill=%22%23333%22/%3E%3C/svg%3E'">
+        <div><div class="featured-name">${a.title}</div><div class="featured-cat">${a.category}</div></div>
+      </div>
+      <div class="featured-get-btn" onclick="event.stopPropagation();handleDownload('${id}','${(a.downloadLink||'').replace(/'/g,"\\'")}','${a.requireLogin!==false}')">GET</div>
+    </div>
+  </div>`}).join('');
+}
+function renderAppList(){
+  const q=(document.getElementById('searchInput').value||'').toLowerCase();
+  let keys=Object.keys(allApps);
+  if(currentCat!=='All')keys=keys.filter(k=>allApps[k].category===currentCat);
+  if(q)keys=keys.filter(k=>allApps[k].title.toLowerCase().includes(q)||(allApps[k].subtitle||'').toLowerCase().includes(q));
+  const sec=document.getElementById('appListSection');
+  if(!keys.length){sec.innerHTML='<p style="color:var(--muted);font-size:0.85rem;padding:20px 0;text-align:center">No apps found.</p>';return}
+  sec.innerHTML=keys.map(id=>{const a=allApps[id];const r=a.ratings||{average:0,count:0};
+  return`<div class="app-row" onclick="openDetail('${id}',${JSON.stringify(a).replace(/"/g,'&quot;')})">
+    <img src="${a.logoUrl||''}" class="app-logo" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 56 56%22%3E%3Crect width=%2256%22 height=%2256%22 fill=%22%23222%22/%3E%3C/svg%3E'">
+    <div class="app-info">
+      <div class="app-name">${a.title}</div>
+      <div class="app-sub">${a.subtitle||a.category}</div>
+      <div class="app-rating"><span class="star-row">${r.average>0?'⭐'.repeat(Math.round(r.average)):''}</span><span>${r.average>0?r.average.toFixed(1)+` (${r.count})`:'No ratings'}</span></div>
+    </div>
+    <div class="get-btn" onclick="event.stopPropagation();handleDownload('${id}','${(a.downloadLink||'').replace(/'/g,"\\'")}','${a.requireLogin!==false}')">GET</div>
+  </div>`}).join('');
+}
+function setCategory(cat,el){currentCat=cat;document.querySelectorAll('.cat-chip').forEach(c=>c.classList.remove('active'));if(el)el.classList.add('active');const titles={All:'🔥 TRENDING',Game:'🎮 GAMES',App:'📱 APPS',Tool:'🛠️ TOOLS',Education:'📚 EDUCATION',Entertainment:'🎬 ENTERTAINMENT',Social:'💬 SOCIAL',Finance:'💰 FINANCE'};document.getElementById('listSectionTitle').textContent=titles[cat]||cat;renderAppList()}
+function handleSearch(){renderAppList()}
+
+// DOWNLOAD LOGIC
+function handleDownload(appId,link,requireLogin){
+  const globalLogin=storeSettings.globalLogin!==false;
+  const needsLogin=(requireLogin==='true'||requireLogin===true)||globalLogin;
+  if(needsLogin&&isGuest&&!currentUser){document.getElementById('loginGate').style.display='flex';return}
+  if(link&&link!=='undefined'){window.open(link,'_blank');trackInstall(appId)}
+  else showToast('Download link not available','warn')
+}
+function trackInstall(id){appsRef.child(id).child('installs').transaction(v=>(v||0)+1)}
+function closeGate(e){if(e&&e.target!==document.getElementById('loginGate'))return;document.getElementById('loginGate').style.display='none'}
+function openUpi(){if(storeSettings.upiId){const amount=storeSettings.upiAmount||10;window.open(`upi://pay?pa=${storeSettings.upiId}&am=${amount}&cu=INR`,'_blank')}}
+
+// DETAIL
+function openDetail(id,app){
+  currentDetailApp=app;currentDetailId=id;
+  const screen=document.getElementById('detailScreen');
+  screen.style.display='block';screen.scrollTop=0;
+  document.getElementById('detailHeaderTitle').textContent=app.title;
+  const r=app.ratings||{average:0,count:0};
+  const screenshots=Array.isArray(app.screenshots)?app.screenshots.filter(u=>u&&u.trim()):[];
+  lbImages=screenshots;lbIdx=0;
+  const needsLogin=(app.requireLogin!==false||storeSettings.globalLogin!==false);
+  const canDownload=!needsLogin||(!isGuest&&currentUser);
+  const features=Array.isArray(app.features)?app.features:[];
+  document.getElementById('detailContent').innerHTML=`
+  <div class="detail-hero">
+    <div class="detail-app-row">
+      <img src="${app.logoUrl||''}" class="detail-app-icon" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 90 90%22%3E%3Crect width=%2290%22 height=%2290%22 fill=%22%23222%22/%3E%3C/svg%3E'">
+      <div class="detail-app-meta">
+        <div class="detail-app-name">${app.title}</div>
+        <div class="detail-app-sub">${app.subtitle||app.category}</div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <span style="background:rgba(108,99,255,0.12);color:var(--accent2);border:1px solid rgba(108,99,255,0.2);border-radius:8px;padding:4px 10px;font-size:0.72rem;font-weight:700">${app.category}</span>
+          ${app.version?`<span style="background:rgba(56,189,248,0.1);color:var(--accent3);border:1px solid rgba(56,189,248,0.2);border-radius:8px;padding:4px 10px;font-size:0.72rem;font-weight:700">v${app.version}</span>`:''}
+        </div>
+      </div>
+    </div>
+    <div class="detail-stats-row">
+      <div class="detail-stat"><div class="detail-stat-val">${r.average>0?r.average.toFixed(1):'N/A'}</div><div class="detail-stat-lab">Rating</div></div>
+      <div class="detail-stat"><div class="detail-stat-val">${app.size||'—'}</div><div class="detail-stat-lab">Size</div></div>
+      <div class="detail-stat"><div class="detail-stat-val">${app.android||'5.0+'}</div><div class="detail-stat-lab">Min Android</div></div>
+    </div>
+    <button class="detail-download-btn" onclick="handleDownload('${id}','${(app.downloadLink||'').replace(/'/g,"\\'")}','${app.requireLogin!==false}')">
+      ${!canDownload&&isGuest?'🔐 Login to Download':'⬇️ Download Now'}
+    </button>
+  </div>
+  <div class="detail-tabs">
+    <div class="detail-tab active" onclick="detailTabSwitch('overview',this)">Overview</div>
+    <div class="detail-tab" onclick="detailTabSwitch('screenshots',this)">Screenshots</div>
+    <div class="detail-tab" onclick="detailTabSwitch('info',this)">Info</div>
+    <div class="detail-tab" onclick="detailTabSwitch('reviews',this)">Reviews</div>
+  </div>
+  <div id="detailTabOverview">
+    <p class="detail-desc collapsed" id="detailDesc">${app.description||'No description available.'}</p>
+    <span class="read-more" id="readMoreBtn" onclick="toggleReadMore()">Read More</span>
+    ${features.length?`<div class="section-header" style="margin-top:0"><div class="section-title" style="font-size:0.78rem">✨ FEATURES</div></div><div class="features-list">${features.map(f=>`<div class="feature-item"><div class="feature-dot"></div>${f}</div>`).join('')}</div>`:''}
+  </div>
+  <div id="detailTabScreenshots" style="display:none">
+    ${screenshots.length?`<div class="ss-scroll">${screenshots.map((url,i)=>{const img=new Image();img.src=url;return`<img src="${url}" class="ss-img portrait" onclick="openLightbox(${i})" onerror="this.style.display='none'" loading="lazy">`}).join('')}</div>`:'<p style="color:var(--muted);font-size:0.82rem;padding:0 16px">No screenshots available.</p>'}
+  </div>
+  <div id="detailTabInfo" style="display:none">
+    <div class="info-table">
+      <div class="info-row"><div class="info-key">Category</div><div class="info-val">${app.category}</div></div>
+      <div class="info-row"><div class="info-key">Version</div><div class="info-val">${app.version||'—'}</div></div>
+      <div class="info-row"><div class="info-key">File Size</div><div class="info-val">${app.size||'—'}</div></div>
+      <div class="info-row"><div class="info-key">Requires Android</div><div class="info-val">${app.android||'—'}</div></div>
+      <div class="info-row"><div class="info-key">Permissions</div><div class="info-val">${app.permissions||'—'}</div></div>
+    </div>
+  </div>
+  <div id="detailTabReviews" style="display:none">
+    <div class="rating-section">
+      <div class="rating-big">${r.average>0?r.average.toFixed(1):'—'}</div>
+      <div class="rating-stars">${r.average>0?'⭐'.repeat(Math.round(r.average)):''}</div>
+      <div class="rating-count">${r.count} rating${r.count===1?'':'s'}</div>
+      ${currentUser?`<div class="rate-prompt"><p>Rate this app:</p><div class="star-btns" id="starBtns">${[1,2,3,4,5].map(n=>`<span class="star-btn" onclick="rateApp(${n},'${id}')" onmouseenter="litStars(${n})" onmouseleave="resetStars()">⭐</span>`).join('')}</div></div>`:`<div class="rate-prompt"><p style="color:var(--muted)"><a style="color:var(--accent3);cursor:pointer" onclick="showAuthFromGate()">Sign in</a> to rate this app</p></div>`}
+    </div>
+  </div>`;
+}
+function closeDetail(){document.getElementById('detailScreen').style.display='none'}
+function detailTabSwitch(tab,el){
+  ['overview','screenshots','info','reviews'].forEach(t=>{const el=document.getElementById('detailTab'+t[0].toUpperCase()+t.slice(1));if(el)el.style.display='none'});
+  document.querySelectorAll('.detail-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('detailTab'+tab[0].toUpperCase()+tab.slice(1)).style.display='block';
+  if(el)el.classList.add('active');
+}
+function toggleReadMore(){const d=document.getElementById('detailDesc'),b=document.getElementById('readMoreBtn');if(d.classList.contains('collapsed')){d.classList.remove('collapsed');b.textContent='Show Less'}else{d.classList.add('collapsed');b.textContent='Read More'}}
+function shareApp(){if(navigator.share&&currentDetailApp){navigator.share({title:currentDetailApp.title,text:currentDetailApp.subtitle||'',url:window.location.href}).catch(()=>{})}else{showToast('Link copied!','success')}}
+
+// LIGHTBOX
+function openLightbox(idx){lbIdx=idx;document.getElementById('lbImg').src=lbImages[idx];document.getElementById('lightbox').style.display='flex'}
+function closeLightbox(){document.getElementById('lightbox').style.display='none'}
+function lbNav(dir,e){if(e)e.stopPropagation();lbIdx=(lbIdx+dir+lbImages.length)%lbImages.length;document.getElementById('lbImg').src=lbImages[lbIdx]}
+
+// RATING
+function rateApp(score,appId){
+  if(!currentUser){showToast('Sign in to rate!','warn');return}
+  appsRef.child(appId).child('ratings').transaction(cur=>{
+    if(!cur)return{average:score,count:1};
+    const newCount=cur.count+1,newAvg=((cur.average*cur.count)+score)/newCount;
+    return{average:Math.round(newAvg*10)/10,count:newCount};
+  }).then(()=>showToast(`Rated ${score} ⭐`,'success'));
+}
+function litStars(n){document.querySelectorAll('.star-btn').forEach((b,i)=>b.classList.toggle('lit',i<n))}
+function resetStars(){document.querySelectorAll('.star-btn').forEach(b=>b.classList.remove('lit'))}
+
+// NOTIFICATIONS
+function loadNotifications(){
+  notifRef.limitToLast(10).on('value',snap=>{
+    const notifs=snap.val()||{};
+    const keys=Object.keys(notifs).reverse();
+    document.getElementById('notifBadge').style.display=keys.length?'block':'none';
+    document.getElementById('notifPopupList').innerHTML=keys.length?keys.map(k=>{const n=notifs[k];return`<div class="notif-popup-item"><strong>${n.title}</strong><span>${n.message}</span></div>`}).join(''):'<div class="notif-empty">No notifications</div>';
+  });
+}
+function openNotifPopup(){const p=document.getElementById('notifPopup');p.style.display=p.style.display==='block'?'none':'block';closeProfile()}
+document.addEventListener('click',e=>{const p=document.getElementById('notifPopup');if(!p.contains(e.target)&&!e.target.classList.contains('icon-btn'))p.style.display='none'});
+
+// PROFILE DRAWER
+function openProfile(){document.getElementById('profileDrawer').classList.add('open');document.getElementById('drawerOverlay').classList.add('active');document.getElementById('notifPopup').style.display='none'}
+function closeProfile(){document.getElementById('profileDrawer').classList.remove('open');document.getElementById('drawerOverlay').classList.remove('active')}
+
+// PAGE NAV
+function showPage(page){
+  document.querySelectorAll('.bn-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('bn'+page[0].toUpperCase()+page.slice(1)).classList.add('active');
+  if(page==='games')setCategory('Game',document.querySelector('[data-cat=Game]'));
+  else if(page==='apps')setCategory('App',document.querySelector('[data-cat=App]'));
+  else setCategory('All',document.querySelector('[data-cat=All]'));
+  document.getElementById('pageContainer').scrollTop=0;
+}
+</script>
+</body>
+</html>
